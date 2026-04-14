@@ -30,7 +30,7 @@ public class TouchReaction : MonoBehaviour
         else
         {
             // 模式 B：偵測酒瓶 (名稱為 酒壺 或 標籤為 Bottle)
-            isTarget = (other.name == "酒壺" || other.CompareTag("Bottle"));
+            isTarget = (other.name == "酒壺");
         }
 
         if (isTarget)
@@ -41,9 +41,9 @@ public class TouchReaction : MonoBehaviour
             {
                 StoryManager.Instance.Notify(reactionEvent);
                 
-                // 成功回饋：變色
-                Renderer rend = GetComponent<Renderer>();
-                if (rend != null) rend.material.color = Color.green;
+                // // 成功回饋：變色
+                // Renderer rend = GetComponent<Renderer>();
+                // if (rend != null) rend.material.color = Color.green;
             }
             else
             {

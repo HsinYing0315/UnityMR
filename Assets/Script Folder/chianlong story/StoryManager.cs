@@ -15,7 +15,7 @@ public class StoryManager : MonoBehaviour
     public SubtitleDisplayManager subtitleDisplayManager;
     public Talker npc;
     public Animator animator;
-    // public string animation; //下面animation改成觸發動畫名稱
+    public FloatingPickupItem item;
     private bool allowLookBowlSuccessOnly = false;
     private bool allowGazeBowlSuccessOnly = false;
     private Coroutine lookLongerCoroutine;
@@ -66,7 +66,7 @@ public class StoryManager : MonoBehaviour
         {
             if (eventType == EventType.LookBowlSuccess)
             {
-                StartCoroutine(GoToPutBottle());
+                Notify(EventType.LookBowlSuccess);
             }
             return; // 擋掉所有其他事件
         }
@@ -174,17 +174,9 @@ public class StoryManager : MonoBehaviour
                 }
                 break;
             case StoryState.Finish:
-                switch (eventType)
-                {
-                    case EventType.ExitStoryZone:
-                        Finish();
-                        break;
-                    case EventType.EnterStoryZone:
-                        // 如果已經結束了，玩家又進來了，就重置劇情
-                        StartStory();
-                        break;
-                }
-                break;
+                // 劇情結束，不接受任何事件，除非再次體驗
+                Debug.Log("Story Finished. Ignoring all events.");
+                return; // 直接返回
         }
     }
 
@@ -256,6 +248,7 @@ public class StoryManager : MonoBehaviour
 
         // 播放 NPC 台詞並等待完成
         yield return npc.SpeakCoroutine("stories", "story2-1");
+        SubtitleDisplayManager.Instance.HideSubtitle();
 
         currentState = StoryState.WaitPlaceBowl;
         eventLocked = false;
@@ -263,6 +256,7 @@ public class StoryManager : MonoBehaviour
 
         // 等待放碗trigger
         yield return new WaitForSeconds(60f);
+        SubtitleDisplayManager.Instance.HideHint();
         if (currentState == StoryState.WaitPlaceBowl) // 如果玩家完全沒反應就直接進入下一段
         {
             StartCoroutine(FindBowlTimeout());
@@ -278,15 +272,17 @@ public class StoryManager : MonoBehaviour
 
         // 播放 NPC 台詞並等待完成
         yield return npc.SpeakCoroutine("stories", "story3-1");
+        SubtitleDisplayManager.Instance.HideSubtitle();
 
         currentState = StoryState.WaitLookBowl;
         eventLocked = false;
         Debug.Log("[Story3] 等待玩家凝視溫碗");
         // 等待視線trigger
-        yield return new WaitForSeconds(10f);
-        if (currentState == StoryState.WaitLookBowl) // 如果玩家完全沒反應就直接進入下一段
+
+        yield return new WaitForSeconds(5f);
+        if (currentState == StoryState.WaitLookBowl) // 如果玩家完全沒反應就失敗
         {
-            StartCoroutine(GoToPutBottle());
+            Notify(EventType.LookBowlFailed);
         }
     }
     public IEnumerator GoToPutBottle()
@@ -299,12 +295,15 @@ public class StoryManager : MonoBehaviour
 
         SubtitleDisplayManager.Instance.DisplayStory("story4-2");
         yield return npc.SpeakCoroutine("stories", "story4-2");
+        SubtitleDisplayManager.Instance.HideSubtitle();
         SubtitleDisplayManager.Instance.DisplayHint("hint4-1");
+        item.ShowItem();
 
         currentState = StoryState.WaitBottleIntoBowl;
         eventLocked = false;
         // 等待放酒壺trigger
-        yield return new WaitForSeconds(10f);
+        yield return new WaitForSeconds(60f);
+        SubtitleDisplayManager.Instance.HideHint();
         if (currentState == StoryState.WaitBottleIntoBowl)
         {
             Notify(EventType.PutBottleIntoBowlFailed);
@@ -318,6 +317,7 @@ public class StoryManager : MonoBehaviour
         SubtitleDisplayManager.Instance.DisplayStory("story4-3");
         animator.SetTrigger("drinking4-3");
         yield return npc.SpeakCoroutine("stories", "story4-3");
+        SubtitleDisplayManager.Instance.HideSubtitle();
 
         // 到第五階段
         StartCoroutine(BowlAppreciate());
@@ -333,6 +333,7 @@ public class StoryManager : MonoBehaviour
         SubtitleDisplayManager.Instance.DisplayStory("story5-2");
         animator.SetTrigger("appreciating5-3");
         yield return npc.SpeakCoroutine("stories", "story5-2");
+        SubtitleDisplayManager.Instance.HideSubtitle();
 
         currentState = StoryState.WaitGazeBowlClose;
         eventLocked = false;
@@ -351,6 +352,7 @@ public class StoryManager : MonoBehaviour
         SubtitleDisplayManager.Instance.DisplayStory("story5-3");
         // animator.SetTrigger("breathing");
         yield return npc.SpeakCoroutine("stories", "story5-3");
+        SubtitleDisplayManager.Instance.HideSubtitle();
 
         // 到第六階段
         StartCoroutine(TurningBowl());
@@ -362,6 +364,7 @@ public class StoryManager : MonoBehaviour
         SubtitleDisplayManager.Instance.DisplayStory("story6-1");
         animator.SetTrigger("taking6-1");
         yield return npc.SpeakCoroutine("stories", "story6-1");
+        SubtitleDisplayManager.Instance.HideSubtitle();
 
         SubtitleDisplayManager.Instance.DisplayHint("hint6-1");
 
@@ -374,10 +377,13 @@ public class StoryManager : MonoBehaviour
         // yield return new WaitForSeconds(5f);
 
         SubtitleDisplayManager.Instance.DisplayHint("hint6-2");
+        yield return new WaitForSeconds(5f);
+        SubtitleDisplayManager.Instance.HideHint();
 
         SubtitleDisplayManager.Instance.DisplayStory("story6-2");
         animator.SetTrigger("point fake exhibit6-2");
         yield return npc.SpeakCoroutine("stories", "story6-2");
+        SubtitleDisplayManager.Instance.HideSubtitle();
 
         // 到第七階段
         StartCoroutine(FinishStory());
@@ -389,12 +395,15 @@ public class StoryManager : MonoBehaviour
         SubtitleDisplayManager.Instance.DisplayStory("story7-1");
         animator.SetTrigger("standstill7-1");
         yield return npc.SpeakCoroutine("stories", "story7-1");
+        SubtitleDisplayManager.Instance.HideSubtitle();
+
         SubtitleDisplayManager.Instance.DisplayHint("hint7-1");
 
         currentState = StoryState.WaitBowlBack;
         eventLocked = false;
         // 等待trigger：玩家把溫碗放回原位
         yield return new WaitForSeconds(60f); // 等待1分鐘
+        SubtitleDisplayManager.Instance.HideHint();
         if (currentState == StoryState.WaitBowlBack) // 如果玩家完全沒反應就直接結束劇情
         {
             StartCoroutine(StoryEnding());
@@ -406,8 +415,16 @@ public class StoryManager : MonoBehaviour
         currentState = StoryState.NPCTalking;
         SubtitleDisplayManager.Instance.DisplayStory("story7-2");
         yield return npc.SpeakCoroutine("stories", "story7-2");
+        SubtitleDisplayManager.Instance.HideSubtitle();
 
+        // 直接結束劇情並關閉乾隆場景
         currentState = StoryState.Finish;
+        Finish();
+
+        // // 等待玩家離開劇情區域
+        // yield return new WaitForSeconds(60f); // 等待1分鐘
+        // currentState = StoryState.WaitEnterZone; // 回到初始狀態，等待玩家再次進入
+        // eventLocked = false;
     }
     public void Finish()
     {
@@ -435,7 +452,7 @@ public class StoryManager : MonoBehaviour
         SubtitleDisplayManager.Instance.HideTask();
 
         isPlaying = false; // 結束後解除鎖
-        }
+    }
             
         public IEnumerator FindBowlTimeout()
     {
